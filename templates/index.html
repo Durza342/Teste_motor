@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tau Rocket Team Simulator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Outfit:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand" style="display: flex; align-items: center; gap: 15px;">
+                <img src="{{ url_for('static', filename='tau_logo.png') }}" alt="Tau Logo" style="width: 40px; height: auto;">
+                <h1 style="margin: 0;">TAU <span>ROCKET</span> TEAM</h1>
+            </div>
+            
+            <nav class="tabs">
+                <button class="tab-btn active" data-target="motor-tab">Motor Simulator</button>
+                <button class="tab-btn" data-target="mission-tab">Mission Optimizer</button>
+            </nav>
+
+            <div class="tab-content active" id="motor-tab">
+                <h3>Motor Configuration</h3>
+                <div class="form-group">
+                    <label for="motorSelect">Select Motor Profile</label>
+                    <select id="motorSelect"></select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="alloySelect">Case Aluminum Alloy</label>
+                    <select id="alloySelect"></select>
+                </div>
+                
+                <div class="form-group checkbox">
+                    <input type="checkbox" id="autoSize" checked>
+                    <label for="autoSize">Auto-size Throat (Dt) to Target Pressure</label>
+                </div>
+                
+                <h3 style="margin-top: 20px;">Structural Overrides</h3>
+                <div class="form-group">
+                    <label>Target Pressure (MPa)</label>
+                    <input type="number" step="0.1" id="targetPressure" placeholder="Optional (e.g. 4.0)">
+                </div>
+
+                <div class="form-group-row">
+                    <div class="form-group">
+                        <label>Case OD (mm)</label>
+                        <input type="number" step="0.1" id="overrideCaseOd" placeholder="Auto">
+                    </div>
+                    <div class="form-group">
+                        <label>Thickness (mm)</label>
+                        <input type="number" step="0.01" id="overrideCaseThickness" placeholder="1.58">
+                    </div>
+                </div>
+
+                <div class="form-group checkbox" style="margin-bottom: 20px;">
+                    <input type="checkbox" id="optimizeStructures">
+                    <label for="optimizeStructures" style="color: var(--primary-color);">Auto-Optimize Structures (SF > 2.0)</label>
+                </div>
+
+                <button class="action-btn" id="runMotorBtn">RUN SIMULATION</button>
+            </div>
+
+            <div class="tab-content" id="mission-tab" style="display: none;">
+                <h3>Dual Mission Setup</h3>
+                <div class="form-group-row">
+                    <div class="form-group">
+                        <label>Target Alt A (m)</label>
+                        <input type="number" id="alt_a" value="600">
+                    </div>
+                    <div class="form-group">
+                        <label>Dry Mass A (kg)</label>
+                        <input type="number" step="0.1" id="mass_a" value="3.1">
+                    </div>
+                </div>
+                <div class="form-group-row">
+                    <div class="form-group">
+                        <label>Target Alt B (m)</label>
+                        <input type="number" id="alt_b" value="1200">
+                    </div>
+                    <div class="form-group">
+                        <label>Dry Mass B (kg)</label>
+                        <input type="number" step="0.1" id="mass_b" value="3.5">
+                    </div>
+                </div>
+                
+                <div class="form-group-row">
+                    <div class="form-group">
+                        <label>Motor OD (mm)</label>
+                        <input type="number" id="mot_od" value="56">
+                    </div>
+                    <div class="form-group">
+                        <label>Core ID (mm)</label>
+                        <input type="number" id="mot_id" value="25">
+                    </div>
+                </div>
+
+                <button class="action-btn" id="runMissionBtn">RUN OPTIMIZER</button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="content">
+            <div id="loader" class="loader-container" style="display: none;">
+                <div class="spinner"></div>
+                <p>SIMULATING PHYSICS...</p>
+            </div>
+
+            <div id="motorResults" class="results-container">
+                <div class="kpi-grid">
+                    <div class="kpi-card primary">
+                        <div class="kpi-label">TOTAL IMPULSE</div>
+                        <div class="kpi-value"><span id="valImpulse">--</span> <small>Ns</small></div>
+                        <div class="kpi-sub">Class <span id="valClass">?</span></div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">PEAK PRESSURE</div>
+                        <div class="kpi-value"><span id="valPressure">--</span> <small>MPa</small></div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">PEAK THRUST</div>
+                        <div class="kpi-value"><span id="valThrust">--</span> <small>N</small></div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">BURN TIME</div>
+                        <div class="kpi-value"><span id="valTime">--</span> <small>s</small></div>
+                    </div>
+                </div>
+
+                <div class="plot-container glass-panel">
+                    <img id="telemetryPlot" src="" alt="Telemetry Plot" style="display:none; width: 100%;">
+                    <div id="plotPlaceholder" class="placeholder">Select a motor and run simulation to view telemetry.</div>
+                </div>
+
+                <div class="structures-panel glass-panel">
+                    <h3>STRUCTURAL INTEGRITY (ESTIMATED)</h3>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Component</th>
+                                <th>Parameter</th>
+                                <th>Value / SF</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Motor Case</td>
+                                <td>Von Mises Stress</td>
+                                <td id="str_case_vm">--</td>
+                            </tr>
+                            <tr>
+                                <td>Motor Case</td>
+                                <td>Safety Factor</td>
+                                <td id="str_case_sf" class="highlight">--</td>
+                            </tr>
+                            <tr>
+                                <td>Motor Case</td>
+                                <td>Thickness Used</td>
+                                <td id="str_case_thick">--</td>
+                            </tr>
+                            <tr>
+                                <td>Motor Case (Telles)</td>
+                                <td>Min. Thickness Req.</td>
+                                <td id="str_telles">--</td>
+                            </tr>
+                            <tr>
+                                <td>Bulkhead</td>
+                                <td>Required Thickness</td>
+                                <td id="str_bulk">--</td>
+                            </tr>
+                            <tr>
+                                <td>Fasteners</td>
+                                <td>Safety Factor (Shear)</td>
+                                <td id="str_fast">--</td>
+                            </tr>
+                            <tr>
+                                <td>Fasteners</td>
+                                <td>Diameter Used</td>
+                                <td id="str_fast_d" class="highlight">--</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="missionResults" class="results-container" style="display: none;">
+                <div class="glass-panel output-panel">
+                    <h3>DUAL MISSION SYNTHESIS LOG</h3>
+                    <pre id="missionOutput" class="console-output">Ready for input...</pre>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
