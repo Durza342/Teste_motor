@@ -19,13 +19,73 @@
             <nav class="tabs">
                 <button class="tab-btn active" data-target="motor-tab">Motor Simulator</button>
                 <button class="tab-btn" data-target="mission-tab">Mission Optimizer</button>
+                <button class="tab-btn" data-target="grain-tab">Grain Quality Control</button>
             </nav>
 
             <div class="tab-content active" id="motor-tab">
                 <h3>Motor Configuration</h3>
-                <div class="form-group">
-                    <label for="motorSelect">Select Motor Profile</label>
-                    <select id="motorSelect"></select>
+                <div class="form-group checkbox" style="margin-bottom: 15px;">
+                    <input type="checkbox" id="customQuarkToggle">
+                    <label for="customQuarkToggle" style="color: #00E676; font-weight: bold; text-shadow: 0 0 5px rgba(0,230,118,0.3);">[+] CUSTOM MOTOR MODE</label>
+                </div>
+
+                <div id="customQuarkFields" style="display: none; padding: 15px; border-left: 2px solid #00E676; background: rgba(0,230,118,0.05); margin-bottom: 15px;">
+                    <div class="form-group">
+                        <label>Motor Name</label>
+                        <input type="text" id="customMotorName" placeholder="My Custom Motor">
+                    </div>
+                    <div class="form-group">
+                        <label>Propellant Type</label>
+                        <select id="quarkPropellant">
+                            <option value="knsb">KNSB</option>
+                            <option value="kndx">KNDX</option>
+                            <option value="knsu">KNSU</option>
+                            <option value="kner">KNER</option>
+                            <option value="knfr">KNFR</option>
+                            <option value="knpsb">KNPSB</option>
+                        </select>
+                    </div>
+                    <div class="form-group-row">
+                        <div class="form-group">
+                            <label>Dc (mm)</label>
+                            <input type="number" step="0.1" id="quarkDc" value="59.5">
+                        </div>
+                        <div class="form-group">
+                            <label>Lc (mm)</label>
+                            <input type="number" step="0.1" id="quarkLc" value="180.0">
+                        </div>
+                    </div>
+                    <div class="form-group-row">
+                        <div class="form-group">
+                            <label>Grain OD Do (mm)</label>
+                            <input type="number" step="0.1" id="quarkDo" value="50.95">
+                        </div>
+                        <div class="form-group">
+                            <label>Grain ID do (mm)</label>
+                            <input type="number" step="0.1" id="quarkdi" value="31.75">
+                        </div>
+                    </div>
+                    <div class="form-group-row">
+                        <div class="form-group">
+                            <label>Seg Length Lo (mm)</label>
+                            <input type="number" step="0.1" id="quarkLo" value="57.0">
+                        </div>
+                        <div class="form-group">
+                            <label>Num Segments (N)</label>
+                            <input type="number" id="quarkN" value="3">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Target MEOP (MPa)</label>
+                        <input type="number" step="0.1" id="quarkMeop" value="4.0">
+                    </div>
+                </div>
+
+                <div id="libraryMotorFields">
+                    <div class="form-group">
+                        <label for="motorSelect">Select Motor Profile</label>
+                        <select id="motorSelect"></select>
+                    </div>
                 </div>
                 
                 <div class="form-group">
@@ -98,6 +158,45 @@
                 </div>
 
                 <button class="action-btn" id="runMissionBtn">RUN OPTIMIZER</button>
+            </div>
+
+            <div class="tab-content" id="grain-tab" style="display: none;">
+                <h3>Grain Density Evaluation</h3>
+                <div class="form-group">
+                    <label>Propellant Type</label>
+                    <select id="grainPropellant">
+                    </select>
+                </div>
+                <div class="form-group-row">
+                    <div class="form-group">
+                        <label>Outer Dia (mm)</label>
+                        <input type="number" step="0.1" id="grainOd" value="50.95">
+                    </div>
+                    <div class="form-group">
+                        <label>Inner Dia (mm)</label>
+                        <input type="number" step="0.1" id="grainId" value="31.75">
+                    </div>
+                </div>
+                <div class="form-group-row">
+                    <div class="form-group">
+                        <label>Length (mm)</label>
+                        <input type="number" step="0.1" id="grainL" value="57.0">
+                    </div>
+                    <div class="form-group">
+                        <label>Mass (g)</label>
+                        <input type="number" step="0.1" id="grainM" value="128.0">
+                    </div>
+                </div>
+
+                <div id="grainCalcResult" style="margin: 15px 0; padding: 10px; background: rgba(255,255,255,0.05); border-left: 2px solid var(--primary-color); display:none;">
+                    <div>Volume: <span id="grainResVol" style="color:#fff;">--</span> cm³</div>
+                    <div>Real Density: <span id="grainResRho" style="color:#fff;">--</span> g/cm³</div>
+                    <div>Ideal Density: <span id="grainResIdeal" style="color:#fff;">--</span> g/cm³</div>
+                    <div>Percentage: <span id="grainResPct" style="color:var(--primary-color); font-weight:bold;">--</span></div>
+                    <div style="margin-top:5px; font-weight:bold;" id="grainResStatus">--</div>
+                </div>
+
+                <button class="action-btn" id="saveGrainBtn">EVALUATE & SAVE GRAIN</button>
             </div>
         </aside>
 
@@ -183,12 +282,53 @@
                         </tbody>
                     </table>
                 </div>
+
+                <div class="structures-panel glass-panel" id="nozzlePanel" style="display: none; margin-top: 15px;">
+                    <h3 style="color: #00E676;">QUARK NOZZLE DESIGN</h3>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Component</th>
+                                <th>Value (mm)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Throat Diameter (Dt)</td><td id="noz_dt" class="highlight">--</td></tr>
+                            <tr><td>Exit Diameter (De)</td><td id="noz_de">--</td></tr>
+                            <tr><td>Convergence Len (Lc)</td><td id="noz_lc">--</td></tr>
+                            <tr><td>Divergence Len (Ld)</td><td id="noz_ld">--</td></tr>
+                            <tr><td>Total Length (Lo)</td><td id="noz_lo" class="highlight">--</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <div id="missionResults" class="results-container" style="display: none;">
                 <div class="glass-panel output-panel">
                     <h3>DUAL MISSION SYNTHESIS LOG</h3>
                     <pre id="missionOutput" class="console-output">Ready for input...</pre>
+                </div>
+            </div>
+
+            <div id="grainResults" class="results-container" style="display: none;">
+                <div class="glass-panel">
+                    <h3>GRAIN QUALITY CONTROL LOG</h3>
+                    <table class="data-table" id="grainTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Propelente</th>
+                                <th>Data</th>
+                                <th>Massa [g]</th>
+                                <th>Densidade [g/cm³]</th>
+                                <th>%</th>
+                                <th>SITUAÇÃO</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Grains will be inserted here -->
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </main>

@@ -138,6 +138,11 @@ input:focus, select:focus {
     box-shadow: 0 0 10px var(--primary-glow);
 }
 
+select option {
+    background-color: var(--bg-panel);
+    color: var(--text-main);
+}
+
 .checkbox {
     display: flex;
     align-items: center;

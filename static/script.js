@@ -4,6 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const tabContents = document.querySelectorAll('.tab-content');
     const motorResults = document.getElementById('motorResults');
     const missionResults = document.getElementById('missionResults');
+    const grainResults = document.getElementById('grainResults');
 
     const motorSelect = document.getElementById('motorSelect');
     const alloySelect = document.getElementById('alloySelect');
@@ -11,6 +12,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const autoSizeCheck = document.getElementById('autoSize');
 
     const runMissionBtn = document.getElementById('runMissionBtn');
+
+    const customQuarkToggle = document.getElementById('customQuarkToggle');
+    const customQuarkFields = document.getElementById('customQuarkFields');
+    const libraryMotorFields = document.getElementById('libraryMotorFields');
+    const nozzlePanel = document.getElementById('nozzlePanel');
 
     const loader = document.getElementById('loader');
 
@@ -34,7 +40,43 @@ document.addEventListener("DOMContentLoaded", () => {
                 opt.textContent = a.name;
                 alloySelect.appendChild(opt);
             });
+
+            // Populate Grain Propellants
+            if (data.propellants) {
+                const grainPropSelect = document.getElementById('grainPropellant');
+                data.propellants.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = p.name;
+                    opt.dataset.rho = p.rho_ideal;
+                    grainPropSelect.appendChild(opt);
+                });
+            }
         });
+
+    // Fetch initial grain history
+    fetch('/api/grains')
+        .then(res => res.json())
+        .then(data => {
+            if (data.success && data.grains) {
+                const tbody = document.querySelector('#grainTable tbody');
+                data.grains.forEach(g => addGrainRow(tbody, g));
+            }
+        });
+
+    function addGrainRow(tbody, g) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${g.ID}</td>
+            <td>${g['Propelente']}</td>
+            <td>${g['Data']}</td>
+            <td>${g['Massa [g]']}</td>
+            <td>${g['Densidade [g/cm3]']}</td>
+            <td>${g['%']}</td>
+            <td style="font-weight:bold; color: ${g['SITUACAO'] === 'USÁVEL' ? '#00E676' : '#ff4444'}">${g['SITUACAO']}</td>
+        `;
+        tbody.appendChild(tr);
+    }
 
     // Tab Switching Logic
     tabBtns.forEach(btn => {
@@ -49,9 +91,15 @@ document.addEventListener("DOMContentLoaded", () => {
             if (target === 'motor-tab') {
                 motorResults.style.display = 'block';
                 missionResults.style.display = 'none';
-            } else {
+                grainResults.style.display = 'none';
+            } else if (target === 'mission-tab') {
                 motorResults.style.display = 'none';
                 missionResults.style.display = 'block';
+                grainResults.style.display = 'none';
+            } else if (target === 'grain-tab') {
+                motorResults.style.display = 'none';
+                missionResults.style.display = 'none';
+                grainResults.style.display = 'block';
             }
         });
     });
@@ -70,17 +118,55 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
+    // Toggle Custom Quark Mode
+    customQuarkToggle.addEventListener('change', (e) => {
+        if (e.target.checked) {
+            customQuarkFields.style.display = 'block';
+            libraryMotorFields.style.display = 'none';
+            document.getElementById('targetPressure').value = document.getElementById('quarkMeop').value;
+        } else {
+            customQuarkFields.style.display = 'none';
+            libraryMotorFields.style.display = 'block';
+            nozzlePanel.style.display = 'none';
+        }
+    });
+
     // Run Motor Sim
     runMotorBtn.addEventListener('click', () => {
         loader.style.display = 'flex';
+        
+        let motorName = motorSelect.value;
+        let customMotor = null;
+        let pTarget = document.getElementById('targetPressure').value;
+
+        if (customQuarkToggle.checked) {
+            motorName = document.getElementById('customMotorName').value || 'Custom Motor';
+            pTarget = document.getElementById('quarkMeop').value;
+            customMotor = {
+                name: motorName,
+                propellant: document.getElementById('quarkPropellant').value,
+                Dc: document.getElementById('quarkDc').value,
+                Lc: document.getElementById('quarkLc').value,
+                Do: document.getElementById('quarkDo').value,
+                do: document.getElementById('quarkdi').value,
+                Lo: document.getElementById('quarkLo').value,
+                N: document.getElementById('quarkN').value,
+                target_meop: pTarget,
+                core_inhibited: 1,
+                ends_inhibited: 1,
+                outer_inhibited: 0
+            };
+        }
+
         const payload = {
-            motor_name: motorSelect.value,
+            motor_name: motorName,
             auto_size: autoSizeCheck.checked,
             alloy_yield: alloySelect.value,
-            target_pressure: document.getElementById('targetPressure').value,
+            target_pressure: pTarget,
             override_d_case_ext: document.getElementById('overrideCaseOd').value,
             override_case_thickness: overrideCaseThickness.value,
-            optimize_structures: optimizeStructures.checked
+            optimize_structures: optimizeStructures.checked,
+            custom_motor: customMotor
         };
 
         fetch('/api/simulate/motor', {
@@ -117,6 +203,18 @@ document.addEventListener("DOMContentLoaded", () => {
                 document.getElementById('str_bulk').textContent = data.structures.bulkhead_thickness + " mm";
                 document.getElementById('str_fast').textContent = data.structures.fastener_sf;
                 document.getElementById('str_fast_d').textContent = data.structures.fastener_diameter;
+
+                // Update Nozzle if present
+                if (data.nozzle && customQuarkToggle.checked) {
+                    nozzlePanel.style.display = 'block';
+                    document.getElementById('noz_dt').textContent = data.nozzle.dt;
+                    document.getElementById('noz_de').textContent = data.nozzle.de;
+                    document.getElementById('noz_lc').textContent = data.nozzle.lc;
+                    document.getElementById('noz_ld').textContent = data.nozzle.ld;
+                    document.getElementById('noz_lo').textContent = data.nozzle.lo;
+                } else {
+                    nozzlePanel.style.display = 'none';
+                }
             })
             .catch(err => {
                 loader.style.display = 'none';
@@ -155,5 +253,84 @@ document.addEventListener("DOMContentLoaded", () => {
                 loader.style.display = 'none';
                 document.getElementById('missionOutput').textContent = "Connection error.";
             });
+    });
+
+    // Run Grain Evaluation
+    const grainPropSelect = document.getElementById('grainPropellant');
+    const saveGrainBtn = document.getElementById('saveGrainBtn');
+    
+    // Real-time calc helper
+    function calcGrain() {
+        const od = parseFloat(document.getElementById('grainOd').value) || 0;
+        const id = parseFloat(document.getElementById('grainId').value) || 0;
+        const l = parseFloat(document.getElementById('grainL').value) || 0;
+        const m = parseFloat(document.getElementById('grainM').value) || 0;
+        
+        const a_ext = Math.PI * Math.pow(od/10, 2) / 4;
+        const a_int = Math.PI * Math.pow(id/10, 2) / 4;
+        const area = a_ext - a_int;
+        const vol = area * (l/10);
+        
+        let rho_ideal = 1.841;
+        if (grainPropSelect.options[grainPropSelect.selectedIndex]) {
+            rho_ideal = parseFloat(grainPropSelect.options[grainPropSelect.selectedIndex].dataset.rho) || 1.841;
+        }
+
+        if (vol > 0 && m > 0) {
+            const rho_real = m / vol;
+            const pct = rho_real / rho_ideal;
+            
+            document.getElementById('grainResVol').textContent = vol.toFixed(2);
+            document.getElementById('grainResRho').textContent = rho_real.toFixed(3);
+            document.getElementById('grainResIdeal').textContent = rho_ideal.toFixed(3);
+            document.getElementById('grainResPct').textContent = (pct * 100).toFixed(1) + '%';
+            
+            const statusEl = document.getElementById('grainResStatus');
+            if (pct >= 0.95) {
+                statusEl.textContent = "USÁVEL";
+                statusEl.style.color = "#00E676";
+            } else {
+                statusEl.textContent = "NÃO USÁVEL";
+                statusEl.style.color = "#ff4444";
+            }
+            document.getElementById('grainCalcResult').style.display = 'block';
+        }
+    }
+
+    ['grainPropellant', 'grainOd', 'grainId', 'grainL', 'grainM'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcGrain);
+        document.getElementById(id).addEventListener('change', calcGrain);
+    });
+
+    saveGrainBtn.addEventListener('click', () => {
+        const payload = {
+            propellant: document.getElementById('grainPropellant').value,
+            d_ext: document.getElementById('grainOd').value,
+            d_int: document.getElementById('grainId').value,
+            length: document.getElementById('grainL').value,
+            mass: document.getElementById('grainM').value
+        };
+
+        fetch('/api/grains', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.error) {
+                alert("Error: " + data.error);
+            } else if (data.success && data.grain) {
+                const tbody = document.querySelector('#grainTable tbody');
+                addGrainRow(tbody, data.grain);
+                // Highlight the new row briefly
+                const lastRow = tbody.lastElementChild;
+                lastRow.style.backgroundColor = 'rgba(0, 230, 118, 0.2)';
+                setTimeout(() => lastRow.style.backgroundColor = '', 2000);
+            }
+        })
+        .catch(err => {
+            alert("Connection error.");
+        });
     });
 });
